@@ -16,7 +16,6 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
     {
     }
 
-
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
@@ -70,5 +69,4 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
                .HasForeignKey(a => a.RetrievalRequestId)
                .OnDelete(DeleteBehavior.SetNull);
     }
-
 }
