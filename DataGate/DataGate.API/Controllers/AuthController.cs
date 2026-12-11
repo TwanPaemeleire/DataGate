@@ -12,8 +12,9 @@ public class AuthController : ControllerBase
 {
     private readonly UserManager<Organisation> _userManager;
     private readonly TokenService _tokenService;
-    private string _incorrectLoginMessage = "Invalid username or password.";
-    private string _lockedOutLoginMessage = "Your account is locked out. Please try again later.";
+    private const string _incorrectLoginMessage = "Invalid username or password.";
+    private const string _lockedOutLoginMessage = "Your account is locked out. Please try again later.";
+    private const string _duplicateUsernameMessage = "Username already exists.";
 
     public AuthController(UserManager<Organisation> userManager, TokenService tokenService)
     {
@@ -35,7 +36,7 @@ public class AuthController : ControllerBase
         {
             if(result.Errors.Any(e => e.Code == "DuplicateUserName"))
             {
-                return Conflict("Username already exists.");
+                return Conflict(_duplicateUsernameMessage);
             }
             return BadRequest(result.Errors);
         }

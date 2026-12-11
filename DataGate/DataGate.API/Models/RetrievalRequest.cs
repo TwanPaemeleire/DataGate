@@ -1,6 +1,4 @@
-﻿using Microsoft.Extensions.Diagnostics.HealthChecks;
-
-namespace DataGate.API.Models;
+﻿namespace DataGate.API.Models;
 
 public class RetrievalRequest
 {
