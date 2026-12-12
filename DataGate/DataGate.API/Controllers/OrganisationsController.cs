@@ -1,4 +1,5 @@
 ﻿using DataGate.API.DTOs;
+using DataGate.API.Extensions;
 using DataGate.API.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
