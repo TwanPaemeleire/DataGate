@@ -12,6 +12,7 @@ public class AuthController : ControllerBase
 {
     private readonly UserManager<Organisation> _userManager;
     private readonly TokenService _tokenService;
+
     private const string _incorrectLoginMessage = "Invalid username or password.";
     private const string _lockedOutLoginMessage = "Your account is locked out. Please try again later.";
     private const string _duplicateUsernameMessage = "Username already exists.";

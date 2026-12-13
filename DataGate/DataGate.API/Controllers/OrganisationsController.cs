@@ -1,5 +1,4 @@
 ﻿using DataGate.API.DTOs;
-using DataGate.API.Extensions;
 using DataGate.API.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -13,17 +12,20 @@ public class OrganisationsController : ControllerBase
 {
     private readonly UserManager<Organisation> _userManager;
 
+    private const string _organisationNotFoundMessage = "Organisation not found.";
+
     public OrganisationsController(UserManager<Organisation> userManager)
     {
         _userManager = userManager;
     }
+
     [HttpGet("me")]
     public async Task<IActionResult> GetSelfOrganisationData()
     {
         var user = await _userManager.GetUserAsync(User);
         if(user == null)
         {
-            return NotFound("Organisation not found.");
+            return NotFound(_organisationNotFoundMessage);
         }
         var response = new OrganisationDataResponse
         {

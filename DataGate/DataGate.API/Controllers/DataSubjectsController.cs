@@ -13,6 +13,10 @@ namespace DataGate.API.Controllers;
 public class DataSubjectsController : ControllerBase
 {
     private readonly DataGateDbContext _dbContext;
+
+    private const string _dataSubjectNotFoundMessage = "Data subject not found.";
+    private const string _dataSubjectDeleteConflictMessage = "Cannot delete data subject with associated retrieval request items.";
+    private const string _dataSubjectGroupNotFoundMessage = "Trying to add/move a data subject to a group that could not be found.";
     public DataSubjectsController(DataGateDbContext dbContext)
     {
         _dbContext = dbContext;
@@ -21,32 +25,13 @@ public class DataSubjectsController : ControllerBase
     [HttpGet("{id}")]
     public async Task<IActionResult> GetById(Guid id)
     {
-        Guid orgId = User.GetOrganisationId();
-        var subject = await FindOwnDataSubject(id, orgId);
+        var subject = await FindOwnDataSubject(id);
         if (subject == null)
         {
-            return NotFound("Data subject not found.");
+            return NotFound(_dataSubjectNotFoundMessage);
         }
 
         return Ok(ToResponse(subject));
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> Create(DataSubjectRequest request)
-    {
-        DataSubject dataSubject = new DataSubject
-        {
-            Id = Guid.NewGuid(),
-            OrganisationId = User.GetOrganisationId(),
-            FullName = request.FullName,
-            AdditionalInfo = request.AdditionalInfo,
-            DateOfBirth = request.DateOfBirth,
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _dbContext.DataSubjects.Add(dataSubject);
-        await _dbContext.SaveChangesAsync();
-        return CreatedAtAction(nameof(GetById), new { id = dataSubject.Id }, ToResponse(dataSubject));
     }
 
     [HttpGet]
@@ -60,18 +45,45 @@ public class DataSubjectsController : ControllerBase
         return Ok(subjects.Select(ToResponse));
     }
 
+    [HttpPost]
+    public async Task<IActionResult> Create(DataSubjectRequest request)
+    {
+        if (!await IsOwnGroup(request.GroupId))
+        {
+            return BadRequest(_dataSubjectGroupNotFoundMessage);
+        }
+        DataSubject dataSubject = new DataSubject
+        {
+            Id = Guid.NewGuid(),
+            OrganisationId = User.GetOrganisationId(),
+            FullName = request.FullName,
+            AdditionalInfo = request.AdditionalInfo,
+            DateOfBirth = request.DateOfBirth,
+            CreatedAt = DateTime.UtcNow,
+            GroupId = request.GroupId
+        };
+
+        _dbContext.DataSubjects.Add(dataSubject);
+        await _dbContext.SaveChangesAsync();
+        return CreatedAtAction(nameof(GetById), new { id = dataSubject.Id }, ToResponse(dataSubject));
+    }
+
     [HttpPut("{id}")]
     public async Task<IActionResult> Update(Guid id, DataSubjectRequest request)
     {
-        Guid orgId = User.GetOrganisationId();
-        var subject = await FindOwnDataSubject(id, orgId);
+        var subject = await FindOwnDataSubject(id);
         if (subject == null)
         {
-            return NotFound("Data subject not found.");
+            return NotFound(_dataSubjectNotFoundMessage);
+        }
+        if(!await IsOwnGroup(request.GroupId))
+        {
+            return BadRequest(_dataSubjectGroupNotFoundMessage);
         }
         subject.FullName = request.FullName;
         subject.AdditionalInfo = request.AdditionalInfo;
         subject.DateOfBirth = request.DateOfBirth;
+        subject.GroupId = request.GroupId;
         await _dbContext.SaveChangesAsync();
         return Ok(ToResponse(subject));
     }
@@ -79,15 +91,14 @@ public class DataSubjectsController : ControllerBase
     [HttpDelete("{id}")]
     public async Task<IActionResult> Delete(Guid id)
     {
-        Guid orgId = User.GetOrganisationId();
-        var subject = await FindOwnDataSubject(id, orgId);
+        var subject = await FindOwnDataSubject(id);
         if (subject == null)
         {
-            return NotFound("Data subject not found.");
+            return NotFound(_dataSubjectNotFoundMessage);
         }
         if(await _dbContext.RetrievalRequestItems.AnyAsync(i => i.DataSubjectId == id))
         {
-            return Conflict("Cannot delete data subject with associated retrieval request items.");
+            return Conflict(_dataSubjectDeleteConflictMessage);
         }
         _dbContext.DataSubjects.Remove(subject);
         await _dbContext.SaveChangesAsync();
@@ -103,12 +114,20 @@ public class DataSubjectsController : ControllerBase
             DateOfBirth = subject.DateOfBirth,
             AdditionalInfo = subject.AdditionalInfo,
             CreatedAt = subject.CreatedAt,
+            GroupId = subject.GroupId
         };
     }
 
 
-    private async Task<DataSubject?> FindOwnDataSubject(Guid id, Guid orgId)
+    private async Task<DataSubject?> FindOwnDataSubject(Guid id)
     {
+        Guid orgId = User.GetOrganisationId();
         return await _dbContext.DataSubjects.FirstOrDefaultAsync(s => s.Id == id && s.OrganisationId == orgId);
+    }
+
+    private async Task<bool> IsOwnGroup(Guid groupId)
+    {
+        Guid orgId = User.GetOrganisationId();
+        return await _dbContext.Groups.AnyAsync(g => g.Id == groupId && g.OrganisationId == orgId);
     }
 }

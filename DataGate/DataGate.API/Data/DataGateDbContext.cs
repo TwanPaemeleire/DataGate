@@ -11,6 +11,8 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
     public DbSet<RetrievalRequest> RetrievalRequests => Set<RetrievalRequest>();
     public DbSet<RetrievalRequestItem> RetrievalRequestItems => Set<RetrievalRequestItem>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    public DbSet<Group> Groups => Set<Group>();
     public DataGateDbContext(DbContextOptions<DataGateDbContext> options)
         : base(options)
     {
@@ -26,6 +28,25 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
                .WithMany()
                .HasForeignKey(d => d.OrganisationId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        // A data subject belongs to one group
+        builder.Entity<DataSubject>()
+               .HasOne(d => d.Group)
+               .WithMany()
+               .HasForeignKey(d => d.GroupId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        // A group belongs to one organisation
+        builder.Entity<Group>()
+               .HasOne(g => g.Organisation)
+               .WithMany()
+               .HasForeignKey(g => g.OrganisationId)
+               .OnDelete(DeleteBehavior.Restrict);
+
+        // A group name must be unique within an organisation
+        builder.Entity<Group>()
+               .HasIndex(g => new { g.OrganisationId, g.Name })
+               .IsUnique();
 
         // The organisation making the retrieval request
         builder.Entity<RetrievalRequest>()

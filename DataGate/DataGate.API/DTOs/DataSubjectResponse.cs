@@ -6,4 +6,5 @@ public class DataSubjectResponse
     public required DateOnly DateOfBirth { get; set; }
     public string AdditionalInfo { get; set; } = string.Empty;
     public required DateTime CreatedAt { get; set; }
+    public required Guid GroupId { get; set; }
 }
