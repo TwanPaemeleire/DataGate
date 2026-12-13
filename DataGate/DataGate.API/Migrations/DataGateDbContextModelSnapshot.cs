@@ -197,9 +197,8 @@ namespace DataGate.API.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<string>("Purpose")
-                        .IsRequired()
-                        .HasColumnType("text");
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("RequestingOrganisationId")
                         .HasColumnType("uuid");
@@ -212,32 +211,13 @@ namespace DataGate.API.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GroupId");
+
                     b.HasIndex("RequestingOrganisationId");
 
                     b.HasIndex("TargetOrganisationId");
 
                     b.ToTable("RetrievalRequests");
-                });
-
-            modelBuilder.Entity("DataGate.API.Models.RetrievalRequestItem", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("DataSubjectId")
-                        .HasColumnType("uuid");
-
-                    b.Property<Guid>("RetrievalRequestId")
-                        .HasColumnType("uuid");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("DataSubjectId");
-
-                    b.HasIndex("RetrievalRequestId");
-
-                    b.ToTable("RetrievalRequestItems");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -420,6 +400,12 @@ namespace DataGate.API.Migrations
 
             modelBuilder.Entity("DataGate.API.Models.RetrievalRequest", b =>
                 {
+                    b.HasOne("DataGate.API.Models.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("DataGate.API.Models.Organisation", "RequestingOrganisation")
                         .WithMany()
                         .HasForeignKey("RequestingOrganisationId")
@@ -432,28 +418,11 @@ namespace DataGate.API.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Group");
+
                     b.Navigation("RequestingOrganisation");
 
                     b.Navigation("TargetOrganisation");
-                });
-
-            modelBuilder.Entity("DataGate.API.Models.RetrievalRequestItem", b =>
-                {
-                    b.HasOne("DataGate.API.Models.DataSubject", "DataSubject")
-                        .WithMany()
-                        .HasForeignKey("DataSubjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("DataGate.API.Models.RetrievalRequest", "RetrievalRequest")
-                        .WithMany("Items")
-                        .HasForeignKey("RetrievalRequestId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("DataSubject");
-
-                    b.Navigation("RetrievalRequest");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
@@ -505,11 +474,6 @@ namespace DataGate.API.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
-
-            modelBuilder.Entity("DataGate.API.Models.RetrievalRequest", b =>
-                {
-                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

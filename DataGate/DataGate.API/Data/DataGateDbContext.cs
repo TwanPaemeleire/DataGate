@@ -9,7 +9,6 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
 {
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
     public DbSet<RetrievalRequest> RetrievalRequests => Set<RetrievalRequest>();
-    public DbSet<RetrievalRequestItem> RetrievalRequestItems => Set<RetrievalRequestItem>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     public DbSet<Group> Groups => Set<Group>();
@@ -62,18 +61,11 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
                .HasForeignKey(r => r.TargetOrganisationId)
                .OnDelete(DeleteBehavior.Restrict);
 
-        // One retrieval request can contain multiple items
+        // The group whose data is being requested
         builder.Entity<RetrievalRequest>()
-               .HasMany(r => r.Items)
-               .WithOne(i => i.RetrievalRequest)
-               .HasForeignKey(i => i.RetrievalRequestId)
-               .OnDelete(DeleteBehavior.Cascade);
-
-        // Each request item references one data subject
-        builder.Entity<RetrievalRequestItem>()
-               .HasOne(i => i.DataSubject)
+               .HasOne(r => r.Group)
                .WithMany()
-               .HasForeignKey(i => i.DataSubjectId)
+               .HasForeignKey(r => r.GroupId)
                .OnDelete(DeleteBehavior.Restrict);
 
         // The organisation responsible for an audit action

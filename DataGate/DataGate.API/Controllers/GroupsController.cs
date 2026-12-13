@@ -17,7 +17,8 @@ namespace DataGate.API.Controllers
 
         private const string _groupNameAlreadyExistsMessage = "Group with this name already exists.";
         private const string _groupNotFoundMessage = "Group not found.";
-        private const string _groupDeleteConflictMessage = "Cannot delete group with associated data subjects.";
+        private const string _groupDeleteDataSubjectConflictMessage = "Cannot delete group with associated data subjects.";
+        private const string _groupDeleteRetrievalRequestConflictMessage = "Cannot delete group with associated retrieval requests.";
         public GroupsController(DataGateDbContext dbContext)
         {
             _dbContext = dbContext;
@@ -97,7 +98,11 @@ namespace DataGate.API.Controllers
             }
             if(await _dbContext.DataSubjects.AnyAsync(ds => ds.GroupId == group.Id))
             {
-                return Conflict(_groupDeleteConflictMessage);
+                return Conflict(_groupDeleteDataSubjectConflictMessage);
+            }
+            if(await _dbContext.RetrievalRequests.AnyAsync(rr => rr.GroupId == group.Id))
+            {
+                return Conflict(_groupDeleteRetrievalRequestConflictMessage);
             }
             _dbContext.Groups.Remove(group);
             await _dbContext.SaveChangesAsync();

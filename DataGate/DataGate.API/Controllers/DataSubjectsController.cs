@@ -15,7 +15,6 @@ public class DataSubjectsController : ControllerBase
     private readonly DataGateDbContext _dbContext;
 
     private const string _dataSubjectNotFoundMessage = "Data subject not found.";
-    private const string _dataSubjectDeleteConflictMessage = "Cannot delete data subject with associated retrieval request items.";
     private const string _dataSubjectGroupNotFoundMessage = "Trying to add/move a data subject to a group that could not be found.";
     public DataSubjectsController(DataGateDbContext dbContext)
     {
@@ -95,10 +94,6 @@ public class DataSubjectsController : ControllerBase
         if (subject == null)
         {
             return NotFound(_dataSubjectNotFoundMessage);
-        }
-        if(await _dbContext.RetrievalRequestItems.AnyAsync(i => i.DataSubjectId == id))
-        {
-            return Conflict(_dataSubjectDeleteConflictMessage);
         }
         _dbContext.DataSubjects.Remove(subject);
         await _dbContext.SaveChangesAsync();
