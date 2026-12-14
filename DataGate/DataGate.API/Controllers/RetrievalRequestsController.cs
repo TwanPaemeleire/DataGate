@@ -26,7 +26,7 @@ public class RetrievalRequestsController : ControllerBase
         _dbContext = dbContext;
     }
 
-    [HttpGet("{id}")]
+    [HttpGet("{id:guid}")]
     public async Task<IActionResult> GetById(Guid id)
     {
         var response = await FindVisibleRequest(id);
@@ -34,6 +34,28 @@ public class RetrievalRequestsController : ControllerBase
         {
             return NotFound(_retrievalRequestNotFoundMessage);
         }
+        return Ok(response);
+    }
+
+    [HttpGet("outgoing")]
+    public async Task<IActionResult> GetOutgoing([FromQuery] RetrievalRequestStatus? status = null)
+    {
+        Guid orgId = User.GetOrganisationId();
+        var response = await ProjectToResponse(_dbContext.RetrievalRequests
+            .Where(rr => rr.RequestingOrganisationId == orgId && (status == null || rr.Status == status)))
+            .OrderByDescending(rr => rr.CreatedAt)
+            .ToListAsync();
+        return Ok(response);
+    }
+
+    [HttpGet("incoming")]
+    public async Task<IActionResult> GetIncoming([FromQuery] RetrievalRequestStatus? status = null)
+    {
+        Guid orgId = User.GetOrganisationId();
+        var response = await ProjectToResponse(_dbContext.RetrievalRequests
+            .Where(rr => rr.TargetOrganisationId == orgId && (status == null || rr.Status == status)))
+            .OrderByDescending(rr => rr.CreatedAt)
+            .ToListAsync();
         return Ok(response);
     }
 
@@ -75,23 +97,27 @@ public class RetrievalRequestsController : ControllerBase
     private async Task<RetrievalRequestResponse?> FindVisibleRequest(Guid id)
     {
         Guid orgId = User.GetOrganisationId();
-        var response = await _dbContext.RetrievalRequests
-            .Where(rr => rr.Id == id && (rr.RequestingOrganisationId == orgId || rr.TargetOrganisationId == orgId))
-            .Select(rr => new RetrievalRequestResponse
-            {
-                Id = rr.Id,
-                Comment = rr.Comment,
-                Status = rr.Status,
-                CreatedAt = rr.CreatedAt,
-                RequestingOrganisationId = rr.RequestingOrganisationId,
-                RequestingOrganisationName = rr.RequestingOrganisation.Name,
-                TargetOrganisationId = rr.TargetOrganisationId,
-                TargetOrganisationName = rr.TargetOrganisation.Name,
-                GroupId = rr.GroupId,
-                GroupName = rr.Group.Name,
-                MemberCount = _dbContext.DataSubjects.Count(ds => ds.GroupId == rr.GroupId)
-            })
+        var response = await ProjectToResponse(_dbContext.RetrievalRequests
+            .Where(rr => rr.Id == id && (rr.RequestingOrganisationId == orgId || rr.TargetOrganisationId == orgId)))
             .FirstOrDefaultAsync();
         return response;
+    }
+
+    private IQueryable<RetrievalRequestResponse> ProjectToResponse(IQueryable<RetrievalRequest> query)
+    {
+        return query.Select(rr => new RetrievalRequestResponse
+        {
+            Id = rr.Id,
+            Comment = rr.Comment,
+            Status = rr.Status,
+            CreatedAt = rr.CreatedAt,
+            RequestingOrganisationId = rr.RequestingOrganisationId,
+            RequestingOrganisationName = rr.RequestingOrganisation.Name,
+            TargetOrganisationId = rr.TargetOrganisationId,
+            TargetOrganisationName = rr.TargetOrganisation.Name,
+            GroupId = rr.GroupId,
+            GroupName = rr.Group.Name,
+            MemberCount = _dbContext.DataSubjects.Count(ds => ds.GroupId == rr.GroupId)
+        });
     }
 }
