@@ -14,4 +14,7 @@ public class RetrievalRequestResponse
     public required Guid GroupId { get; set; }
     public required string GroupName { get; set; }
     public required int MemberCount { get; set; }
+    public DateTime? DecidedAt { get; set; }
+    public string DecisionComment { get; set; } = string.Empty;
+    public DateTime? RevokedAt { get; set; }
 }

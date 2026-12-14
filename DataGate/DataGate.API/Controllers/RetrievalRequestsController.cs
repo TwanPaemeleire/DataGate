@@ -20,6 +20,8 @@ public class RetrievalRequestsController : ControllerBase
     private const string _groupNotFoundMessage = "Group not found.";
     private const string _ownGroupRequestNotAllowedMessage = "You cannot create a retrieval request for your own group.";
     private const string _existingRequestMessage = "A retrieval request for this group already exists and is not rejected.";
+    private const string _statusChangeOwnRequestMessage = "You cannot approve/reject a request that you sent out.";
+    private const string _statusChangeNonPendingRequestMessage = "You cannot approve/reject a request that is not pending.";
 
     public RetrievalRequestsController(DataGateDbContext dbContext)
     {
@@ -93,6 +95,41 @@ public class RetrievalRequestsController : ControllerBase
         RetrievalRequestResponse response = (await FindVisibleRequest(retrievalRequest.Id))!;
         return CreatedAtAction(nameof(GetById), new { id = retrievalRequest.Id }, response);
     }
+
+    [HttpPost("{id:guid}/approve")]
+    public async Task<IActionResult> ApproveRequest(Guid id)
+    {
+        return await ProcessStatusChange(RetrievalRequestStatus.Approved, id);
+    }
+
+    [HttpPost("{id:guid}/reject")]
+    public async Task<IActionResult> RejectRequest(Guid id)
+    {
+        return await ProcessStatusChange(RetrievalRequestStatus.Rejected, id);
+    }
+
+    private async Task<IActionResult> ProcessStatusChange(RetrievalRequestStatus targetStatus, Guid id)
+    {
+        Guid orgId = User.GetOrganisationId();
+        var request = await _dbContext.RetrievalRequests.FirstOrDefaultAsync(rr => rr.Id == id && 
+                                                                            (rr.RequestingOrganisationId == orgId || rr.TargetOrganisationId == orgId));
+        if (request == null)
+        {
+            return NotFound(_retrievalRequestNotFoundMessage);
+        }
+        if (request.RequestingOrganisationId == orgId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, _statusChangeOwnRequestMessage);
+        }
+        if (request.Status != RetrievalRequestStatus.Pending)
+        {
+            return Conflict(_statusChangeNonPendingRequestMessage);
+        }
+        request.Status = targetStatus;
+        request.DecidedAt = DateTime.UtcNow;
+        await _dbContext.SaveChangesAsync();
+        return Ok(await FindVisibleRequest(id));
+    }
     
     private async Task<RetrievalRequestResponse?> FindVisibleRequest(Guid id)
     {
@@ -117,7 +154,10 @@ public class RetrievalRequestsController : ControllerBase
             TargetOrganisationName = rr.TargetOrganisation.Name,
             GroupId = rr.GroupId,
             GroupName = rr.Group.Name,
-            MemberCount = _dbContext.DataSubjects.Count(ds => ds.GroupId == rr.GroupId)
+            MemberCount = _dbContext.DataSubjects.Count(ds => ds.GroupId == rr.GroupId),
+            DecidedAt = rr.DecidedAt,
+            DecisionComment = rr.DecisionComment,
+            RevokedAt = rr.RevokedAt
         });
     }
 }

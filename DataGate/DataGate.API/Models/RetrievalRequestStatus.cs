@@ -4,5 +4,6 @@ public enum RetrievalRequestStatus
 {
     Pending,
     Approved,
-    Rejected
+    Rejected,
+    Revoked
 }
