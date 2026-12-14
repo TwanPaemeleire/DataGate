@@ -7,7 +7,7 @@ public class AuditLog
     public Organisation Organisation { get; set; } = null!;
     public Guid? RetrievalRequestId { get; set; }
     public RetrievalRequest? RetrievalRequest { get; set; }
-    public string Action { get; set; } = string.Empty;
+    public required AuditAction Action { get; set; }
     public string? Details { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

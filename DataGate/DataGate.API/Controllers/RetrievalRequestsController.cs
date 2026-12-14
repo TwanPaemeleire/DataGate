@@ -2,9 +2,11 @@
 using DataGate.API.DTOs;
 using DataGate.API.Extensions;
 using DataGate.API.Models;
+using DataGate.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 
 namespace DataGate.API.Controllers;
 
@@ -14,6 +16,7 @@ namespace DataGate.API.Controllers;
 public class RetrievalRequestsController : ControllerBase
 {
     private readonly DataGateDbContext _dbContext;
+    private readonly AuditService _auditService;
 
     private const string _retrievalRequestNotFoundMessage = "Retrieval request not found or you do not have access to it.";
     private const string _groupNotFoundMessage = "Group not found.";
@@ -23,9 +26,10 @@ public class RetrievalRequestsController : ControllerBase
     private const string _concurrentChangeMessage = "This request was changed by someone else. Reload it and try again.";
     private const string _dataRetrievalNotRequesterMessage = "You can't request the data of a retrieval request of which you aren't the requesting organisation.";
 
-    public RetrievalRequestsController(DataGateDbContext dbContext)
+    public RetrievalRequestsController(DataGateDbContext dbContext, AuditService auditService)
     {
         _dbContext = dbContext;
+        _auditService = auditService;
     }
 
     [HttpGet("{id:guid}")]
@@ -78,22 +82,35 @@ public class RetrievalRequestsController : ControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, $"This request is {requestResponse.Status}, data is only available while it is approved.");
         }
+        var subjects = await _dbContext.DataSubjects.Where(ds => (ds.GroupId == requestResponse.GroupId) &&
+                                                    (ds.OrganisationId == requestResponse.TargetOrganisationId))
+                                                    .OrderBy(ds => ds.FullName)
+                                                    .Select(ds => new
+                                                    {
+                                                        Id = ds.Id,
+                                                        FullName = ds.FullName,
+                                                        DateOfBirth = ds.DateOfBirth,
+                                                        AdditionalInfo = ds.AdditionalInfo
+                                                    })
+                                                    .ToListAsync();
+        var subjectList = subjects.Select(s => new SharedDataSubjectResponse
+                                                    { 
+                                                     FullName = s.FullName,
+                                                     DateOfBirth = s.DateOfBirth,
+                                                     AdditionalInfo = s.AdditionalInfo
+                                                    }).ToList();
+        var idList = subjects.Select(s => s.Id).ToList();
+        string json = JsonSerializer.Serialize(idList);
+        _auditService.Record(orgId, AuditAction.DataRetrieved, requestResponse.Id, json);
+        await _dbContext.SaveChangesAsync();
         RetrievedDataResponse response = new RetrievedDataResponse
         {
             GroupName = requestResponse.GroupName,
             RequestId = requestResponse.Id,
             RetrievedAt = DateTime.UtcNow,
             TargetOrganisationName = requestResponse.TargetOrganisationName,
-            Subjects = await _dbContext.DataSubjects.Where(ds => (ds.GroupId == requestResponse.GroupId) && 
-                                                    (ds.OrganisationId == requestResponse.TargetOrganisationId))
-                                                    .OrderBy(ds => ds.FullName)
-                                                    .Select(ds => new SharedDataSubjectResponse
-                                                    {
-                                                        FullName = ds.FullName,
-                                                        DateOfBirth = ds.DateOfBirth,
-                                                        AdditionalInfo = ds.AdditionalInfo
-                                                    })
-                                                    .ToListAsync()
+            Subjects = subjectList
+
         };
         return Ok(response);
     }
@@ -128,6 +145,7 @@ public class RetrievalRequestsController : ControllerBase
             Comment = request.Comment,
         };
         _dbContext.RetrievalRequests.Add(retrievalRequest);
+        _auditService.Record(orgId, AuditAction.RequestCreated, retrievalRequest.Id);
         await _dbContext.SaveChangesAsync();
         RetrievalRequestResponse response = (await FindVisibleRequest(retrievalRequest.Id))!;
         return CreatedAtAction(nameof(GetById), new { id = retrievalRequest.Id }, response);
@@ -178,6 +196,15 @@ public class RetrievalRequestsController : ControllerBase
             request.RevokedAt = DateTime.UtcNow;
         }
         request.DecisionComment = decisionComment;
+
+        AuditAction auditAction = targetStatus switch
+        {
+            RetrievalRequestStatus.Approved => AuditAction.RequestApproved,
+            RetrievalRequestStatus.Rejected => AuditAction.RequestRejected,
+            RetrievalRequestStatus.Revoked => AuditAction.RequestRevoked,
+            _ => throw new ArgumentOutOfRangeException(nameof(targetStatus))
+        };
+        _auditService.Record(orgId, auditAction, request.Id, request.DecisionComment);
         try
         {
             await _dbContext.SaveChangesAsync();

@@ -50,7 +50,7 @@ namespace DataGate.API.Migrations
 
                     b.HasIndex("RetrievalRequestId");
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("AuditLogs", (string)null);
                 });
 
             modelBuilder.Entity("DataGate.API.Models.DataSubject", b =>
@@ -85,7 +85,7 @@ namespace DataGate.API.Migrations
 
                     b.HasIndex("OrganisationId");
 
-                    b.ToTable("DataSubjects");
+                    b.ToTable("DataSubjects", (string)null);
                 });
 
             modelBuilder.Entity("DataGate.API.Models.Group", b =>
@@ -109,7 +109,7 @@ namespace DataGate.API.Migrations
                     b.HasIndex("OrganisationId", "Name")
                         .IsUnique();
 
-                    b.ToTable("Groups");
+                    b.ToTable("Groups", (string)null);
                 });
 
             modelBuilder.Entity("DataGate.API.Models.Organisation", b =>
@@ -233,7 +233,7 @@ namespace DataGate.API.Migrations
 
                     b.HasIndex("TargetOrganisationId");
 
-                    b.ToTable("RetrievalRequests");
+                    b.ToTable("RetrievalRequests", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>

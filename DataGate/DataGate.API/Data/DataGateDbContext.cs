@@ -10,7 +10,6 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
     public DbSet<DataSubject> DataSubjects => Set<DataSubject>();
     public DbSet<RetrievalRequest> RetrievalRequests => Set<RetrievalRequest>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
-
     public DbSet<Group> Groups => Set<Group>();
     public DataGateDbContext(DbContextOptions<DataGateDbContext> options)
         : base(options)
@@ -81,5 +80,10 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
                .WithMany()
                .HasForeignKey(a => a.RetrievalRequestId)
                .OnDelete(DeleteBehavior.SetNull);
+
+        // Make audit log action property convert to string
+        builder.Entity<AuditLog>()
+               .Property(a => a.Action)
+               .HasConversion<string>();
     }
 }
