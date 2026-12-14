@@ -21,6 +21,7 @@ public class RetrievalRequestsController : ControllerBase
     private const string _existingRequestMessage = "You already have a pending or approved request for this group.";
     private const string _statusChangeOwnRequestMessage = "Only the target organisation can change this request.";
     private const string _concurrentChangeMessage = "This request was changed by someone else. Reload it and try again.";
+    private const string _dataRetrievalNotRequesterMessage = "You can't request the data of a retrieval request of which you aren't the requesting organisation.";
 
     public RetrievalRequestsController(DataGateDbContext dbContext)
     {
@@ -57,6 +58,43 @@ public class RetrievalRequestsController : ControllerBase
             .Where(rr => rr.TargetOrganisationId == orgId && (status == null || rr.Status == status)))
             .OrderByDescending(rr => rr.CreatedAt)
             .ToListAsync();
+        return Ok(response);
+    }
+
+    [HttpGet("{id:guid}/data")]
+    public async Task<IActionResult> GetData(Guid id)
+    {
+        var requestResponse = await FindVisibleRequest(id);
+        if(requestResponse == null)
+        {
+            return NotFound(_retrievalRequestNotFoundMessage);
+        }
+        Guid orgId = User.GetOrganisationId();
+        if(requestResponse.RequestingOrganisationId != orgId)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, _dataRetrievalNotRequesterMessage);
+        }
+        if(requestResponse.Status != RetrievalRequestStatus.Approved)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, $"This request is {requestResponse.Status}, data is only available while it is approved.");
+        }
+        RetrievedDataResponse response = new RetrievedDataResponse
+        {
+            GroupName = requestResponse.GroupName,
+            RequestId = requestResponse.Id,
+            RetrievedAt = DateTime.UtcNow,
+            TargetOrganisationName = requestResponse.TargetOrganisationName,
+            Subjects = await _dbContext.DataSubjects.Where(ds => (ds.GroupId == requestResponse.GroupId) && 
+                                                    (ds.OrganisationId == requestResponse.TargetOrganisationId))
+                                                    .OrderBy(ds => ds.FullName)
+                                                    .Select(ds => new SharedDataSubjectResponse
+                                                    {
+                                                        FullName = ds.FullName,
+                                                        DateOfBirth = ds.DateOfBirth,
+                                                        AdditionalInfo = ds.AdditionalInfo
+                                                    })
+                                                    .ToListAsync()
+        };
         return Ok(response);
     }
 
