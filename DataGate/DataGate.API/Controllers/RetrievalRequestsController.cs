@@ -5,7 +5,6 @@ using DataGate.API.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Net.NetworkInformation;
 
 namespace DataGate.API.Controllers;
 
@@ -19,9 +18,9 @@ public class RetrievalRequestsController : ControllerBase
     private const string _retrievalRequestNotFoundMessage = "Retrieval request not found or you do not have access to it.";
     private const string _groupNotFoundMessage = "Group not found.";
     private const string _ownGroupRequestNotAllowedMessage = "You cannot create a retrieval request for your own group.";
-    private const string _existingRequestMessage = "A retrieval request for this group already exists and is not rejected.";
-    private const string _statusChangeOwnRequestMessage = "You cannot approve/reject a request that you sent out.";
-    private const string _statusChangeNonPendingRequestMessage = "You cannot approve/reject a request that is not pending.";
+    private const string _existingRequestMessage = "You already have a pending or approved request for this group.";
+    private const string _statusChangeOwnRequestMessage = "Only the target organisation can change this request.";
+    private const string _concurrentChangeMessage = "This request was changed by someone else. Reload it and try again.";
 
     public RetrievalRequestsController(DataGateDbContext dbContext)
     {
@@ -99,16 +98,22 @@ public class RetrievalRequestsController : ControllerBase
     [HttpPost("{id:guid}/approve")]
     public async Task<IActionResult> ApproveRequest(Guid id)
     {
-        return await ProcessStatusChange(RetrievalRequestStatus.Approved, id);
+        return await ProcessStatusChange(id, RetrievalRequestStatus.Pending, RetrievalRequestStatus.Approved);
     }
 
     [HttpPost("{id:guid}/reject")]
-    public async Task<IActionResult> RejectRequest(Guid id)
+    public async Task<IActionResult> RejectRequest(Guid id, RejectRevokeRetrievalRequestRequest? request)
     {
-        return await ProcessStatusChange(RetrievalRequestStatus.Rejected, id);
+        return await ProcessStatusChange(id, RetrievalRequestStatus.Pending, RetrievalRequestStatus.Rejected, request?.DecisionComment ?? "");
     }
 
-    private async Task<IActionResult> ProcessStatusChange(RetrievalRequestStatus targetStatus, Guid id)
+    [HttpPost("{id:guid}/revoke")]
+    public async Task<IActionResult> RevokeRequest(Guid id, RejectRevokeRetrievalRequestRequest? request)
+    {
+        return await ProcessStatusChange(id, RetrievalRequestStatus.Approved, RetrievalRequestStatus.Revoked, request?.DecisionComment ?? "");
+    }
+
+    private async Task<IActionResult> ProcessStatusChange(Guid id, RetrievalRequestStatus requiredStatus, RetrievalRequestStatus targetStatus, string decisionComment = "")
     {
         Guid orgId = User.GetOrganisationId();
         var request = await _dbContext.RetrievalRequests.FirstOrDefaultAsync(rr => rr.Id == id && 
@@ -121,13 +126,28 @@ public class RetrievalRequestsController : ControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, _statusChangeOwnRequestMessage);
         }
-        if (request.Status != RetrievalRequestStatus.Pending)
+        if (request.Status != requiredStatus)
         {
-            return Conflict(_statusChangeNonPendingRequestMessage);
+            return Conflict($"This request is {request.Status} and cannot become {targetStatus}.");
         }
         request.Status = targetStatus;
-        request.DecidedAt = DateTime.UtcNow;
-        await _dbContext.SaveChangesAsync();
+        if (targetStatus == RetrievalRequestStatus.Rejected || targetStatus == RetrievalRequestStatus.Approved)
+        {
+            request.DecidedAt = DateTime.UtcNow;
+        }
+        else if (targetStatus == RetrievalRequestStatus.Revoked)
+        {
+            request.RevokedAt = DateTime.UtcNow;
+        }
+        request.DecisionComment = decisionComment;
+        try
+        {
+            await _dbContext.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(_concurrentChangeMessage);
+        }
         return Ok(await FindVisibleRequest(id));
     }
     

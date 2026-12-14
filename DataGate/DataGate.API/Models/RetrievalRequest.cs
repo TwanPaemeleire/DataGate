@@ -1,4 +1,6 @@
-﻿namespace DataGate.API.Models;
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace DataGate.API.Models;
 
 public class RetrievalRequest
 {
@@ -15,4 +17,7 @@ public class RetrievalRequest
     public Group Group { get; set; } = null!;
     public string Comment { get; set; } = string.Empty;
     public string DecisionComment { get; set; } = string.Empty;
+
+    [Timestamp]
+    public uint Version { get; set; }
 }
