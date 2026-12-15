@@ -37,9 +37,14 @@ public class AuthController : ControllerBase
         {
             if(result.Errors.Any(e => e.Code == "DuplicateUserName"))
             {
-                return Conflict(_duplicateUsernameMessage);
+                return Problem(detail: _duplicateUsernameMessage, statusCode: StatusCodes.Status409Conflict);
             }
-            return BadRequest(result.Errors);
+            foreach (IdentityError error in result.Errors)
+            {
+                string key = error.Code.StartsWith("Password") ? nameof(RegisterRequest.Password) : string.Empty;
+                ModelState.AddModelError(key, error.Description);
+            }
+            return ValidationProblem(ModelState);
         }
 
         RegisterResponse response = new RegisterResponse
@@ -57,16 +62,16 @@ public class AuthController : ControllerBase
         var org = await _userManager.FindByNameAsync(request.UserName);
         if(org == null)
         {
-            return Unauthorized(_incorrectLoginMessage);
+            return Problem(detail: _incorrectLoginMessage, statusCode: StatusCodes.Status401Unauthorized);
         }
         if(await _userManager.IsLockedOutAsync(org))
         {
-            return Unauthorized(_lockedOutLoginMessage);
+            return Problem(detail: _lockedOutLoginMessage, statusCode: StatusCodes.Status401Unauthorized);
         }
         if(!await _userManager.CheckPasswordAsync(org, request.Password))
         {
             await _userManager.AccessFailedAsync(org);
-            return Unauthorized(_incorrectLoginMessage);
+            return Problem(detail: _incorrectLoginMessage, statusCode: StatusCodes.Status401Unauthorized);
         }
 
         await _userManager.ResetAccessFailedCountAsync(org);

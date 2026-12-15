@@ -30,7 +30,7 @@ namespace DataGate.API.Controllers
             Group? group = await FindOwnGroup(id);
             if (group == null)
             {
-                return NotFound(_groupNotFoundMessage);
+                return Problem(detail: _groupNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
             }
             return Ok(ToResponse(group, await GetMembersCount(group.Id)));
         }
@@ -58,7 +58,7 @@ namespace DataGate.API.Controllers
         {
             if(await FindOwnGroup(request.Name) != null)
             {
-                return Conflict(_groupNameAlreadyExistsMessage);
+                return Problem(detail: _groupNameAlreadyExistsMessage, statusCode: StatusCodes.Status409Conflict);
             }
             Group group = new Group
             {
@@ -76,12 +76,12 @@ namespace DataGate.API.Controllers
             Group? group = await FindOwnGroup(id);
             if (group == null)
             {
-                return NotFound(_groupNotFoundMessage);
+                return Problem(detail: _groupNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
             }
             Group? sameNameGroup = await FindOwnGroup(request.Name);
             if (sameNameGroup != null && sameNameGroup.Id != group.Id)
             {
-                return Conflict(_groupNameAlreadyExistsMessage);
+                return Problem(detail: _groupNameAlreadyExistsMessage, statusCode: StatusCodes.Status409Conflict);
             }
             group.Name = request.Name;
             await _dbContext.SaveChangesAsync();
@@ -94,15 +94,15 @@ namespace DataGate.API.Controllers
             Group? group = await FindOwnGroup(id);
             if (group == null)
             {
-                return NotFound(_groupNotFoundMessage);
+                return Problem(detail: _groupNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
             }
             if(await _dbContext.DataSubjects.AnyAsync(ds => ds.GroupId == group.Id))
             {
-                return Conflict(_groupDeleteDataSubjectConflictMessage);
+                return Problem(detail: _groupDeleteDataSubjectConflictMessage, statusCode: StatusCodes.Status409Conflict);
             }
             if(await _dbContext.RetrievalRequests.AnyAsync(rr => rr.GroupId == group.Id))
             {
-                return Conflict(_groupDeleteRetrievalRequestConflictMessage);
+                return Problem(detail: _groupDeleteRetrievalRequestConflictMessage, statusCode: StatusCodes.Status409Conflict);
             }
             _dbContext.Groups.Remove(group);
             await _dbContext.SaveChangesAsync();

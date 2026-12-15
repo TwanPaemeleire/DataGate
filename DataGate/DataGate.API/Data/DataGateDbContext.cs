@@ -1,4 +1,5 @@
-﻿using DataGate.API.Models;
+﻿using DataGate.API.Constants;
+using DataGate.API.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -20,6 +21,11 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
     {
         base.OnModelCreating(builder);
 
+        // Set organisation name length limit
+        builder.Entity<Organisation>()
+               .Property(o => o.Name)
+               .HasMaxLength(FieldLimits.OrganisationNameMaxLength);
+
         // A data subject belongs to one organisation
         builder.Entity<DataSubject>()
                .HasOne(d => d.Organisation)
@@ -34,6 +40,16 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
                .HasForeignKey(d => d.GroupId)
                .OnDelete(DeleteBehavior.Restrict);
 
+        // Set data subject full name length limit
+        builder.Entity<DataSubject>()
+               .Property(d => d.FullName)
+               .HasMaxLength(FieldLimits.FullNameMaxLength);
+
+        // Set data subject additional info length limit
+        builder.Entity<DataSubject>()
+               .Property(d => d.AdditionalInfo)
+               .HasMaxLength(FieldLimits.SubjectAdditionalInfoMaxLength);
+
         // A group belongs to one organisation
         builder.Entity<Group>()
                .HasOne(g => g.Organisation)
@@ -45,6 +61,11 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
         builder.Entity<Group>()
                .HasIndex(g => new { g.OrganisationId, g.Name })
                .IsUnique();
+
+        // Set a group name length limit
+        builder.Entity<Group>()
+               .Property(g => g.Name)
+               .HasMaxLength(FieldLimits.GroupNameMaxLength);
 
         // The organisation making the retrieval request
         builder.Entity<RetrievalRequest>()
@@ -66,6 +87,16 @@ public class DataGateDbContext : IdentityDbContext<Organisation, IdentityRole<Gu
                .WithMany()
                .HasForeignKey(r => r.GroupId)
                .OnDelete(DeleteBehavior.Restrict);
+
+        // Set request comment length limit
+        builder.Entity<RetrievalRequest>()
+               .Property(r => r.Comment)
+               .HasMaxLength(FieldLimits.RequestCommentMaxLength);
+
+        // Set request decision comment length limit
+        builder.Entity<RetrievalRequest>()
+               .Property(r => r.DecisionComment)
+               .HasMaxLength(FieldLimits.DecisionCommentMaxLength);
 
         // The organisation responsible for an audit action
         builder.Entity<AuditLog>()

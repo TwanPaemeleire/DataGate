@@ -27,7 +27,7 @@ public class DataSubjectsController : ControllerBase
         var subject = await FindOwnDataSubject(id);
         if (subject == null)
         {
-            return NotFound(_dataSubjectNotFoundMessage);
+            return Problem(detail: _dataSubjectNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
 
         return Ok(ToResponse(subject));
@@ -49,7 +49,7 @@ public class DataSubjectsController : ControllerBase
     {
         if (!await IsOwnGroup(request.GroupId))
         {
-            return BadRequest(_dataSubjectGroupNotFoundMessage);
+            return Problem(detail: _dataSubjectGroupNotFoundMessage, statusCode: StatusCodes.Status400BadRequest);
         }
         DataSubject dataSubject = new DataSubject
         {
@@ -73,11 +73,11 @@ public class DataSubjectsController : ControllerBase
         var subject = await FindOwnDataSubject(id);
         if (subject == null)
         {
-            return NotFound(_dataSubjectNotFoundMessage);
+            return Problem(detail: _dataSubjectNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         if(!await IsOwnGroup(request.GroupId))
         {
-            return BadRequest(_dataSubjectGroupNotFoundMessage);
+            return Problem(detail: _dataSubjectGroupNotFoundMessage, statusCode: StatusCodes.Status400BadRequest);
         }
         subject.FullName = request.FullName;
         subject.AdditionalInfo = request.AdditionalInfo;
@@ -93,7 +93,7 @@ public class DataSubjectsController : ControllerBase
         var subject = await FindOwnDataSubject(id);
         if (subject == null)
         {
-            return NotFound(_dataSubjectNotFoundMessage);
+            return Problem(detail: _dataSubjectNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         _dbContext.DataSubjects.Remove(subject);
         await _dbContext.SaveChangesAsync();

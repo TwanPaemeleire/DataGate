@@ -50,7 +50,7 @@ namespace DataGate.API.Migrations
 
                     b.HasIndex("RetrievalRequestId");
 
-                    b.ToTable("AuditLogs", (string)null);
+                    b.ToTable("AuditLogs");
                 });
 
             modelBuilder.Entity("DataGate.API.Models.DataSubject", b =>
@@ -61,7 +61,8 @@ namespace DataGate.API.Migrations
 
                     b.Property<string>("AdditionalInfo")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -71,7 +72,8 @@ namespace DataGate.API.Migrations
 
                     b.Property<string>("FullName")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
 
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
@@ -85,7 +87,7 @@ namespace DataGate.API.Migrations
 
                     b.HasIndex("OrganisationId");
 
-                    b.ToTable("DataSubjects", (string)null);
+                    b.ToTable("DataSubjects");
                 });
 
             modelBuilder.Entity("DataGate.API.Models.Group", b =>
@@ -99,7 +101,8 @@ namespace DataGate.API.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<Guid>("OrganisationId")
                         .HasColumnType("uuid");
@@ -109,7 +112,7 @@ namespace DataGate.API.Migrations
                     b.HasIndex("OrganisationId", "Name")
                         .IsUnique();
 
-                    b.ToTable("Groups", (string)null);
+                    b.ToTable("Groups");
                 });
 
             modelBuilder.Entity("DataGate.API.Models.Organisation", b =>
@@ -143,7 +146,8 @@ namespace DataGate.API.Migrations
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
 
                     b.Property<string>("NormalizedEmail")
                         .HasMaxLength(256)
@@ -192,7 +196,8 @@ namespace DataGate.API.Migrations
 
                     b.Property<string>("Comment")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -202,7 +207,8 @@ namespace DataGate.API.Migrations
 
                     b.Property<string>("DecisionComment")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<Guid>("GroupId")
                         .HasColumnType("uuid");
@@ -233,7 +239,7 @@ namespace DataGate.API.Migrations
 
                     b.HasIndex("TargetOrganisationId");
 
-                    b.ToTable("RetrievalRequests", (string)null);
+                    b.ToTable("RetrievalRequests");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>

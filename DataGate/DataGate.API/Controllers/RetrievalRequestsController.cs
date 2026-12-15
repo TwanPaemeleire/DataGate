@@ -38,7 +38,7 @@ public class RetrievalRequestsController : ControllerBase
         var response = await FindVisibleRequest(id);
         if (response == null)
         {
-            return NotFound(_retrievalRequestNotFoundMessage);
+            return Problem(detail: _retrievalRequestNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         return Ok(response);
     }
@@ -71,16 +71,16 @@ public class RetrievalRequestsController : ControllerBase
         var requestResponse = await FindVisibleRequest(id);
         if(requestResponse == null)
         {
-            return NotFound(_retrievalRequestNotFoundMessage);
+            return Problem(detail: _retrievalRequestNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         Guid orgId = User.GetOrganisationId();
         if(requestResponse.RequestingOrganisationId != orgId)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, _dataRetrievalNotRequesterMessage);
+            return Problem(detail: _dataRetrievalNotRequesterMessage, statusCode: StatusCodes.Status403Forbidden);
         }
         if(requestResponse.Status != RetrievalRequestStatus.Approved)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, $"This request is {requestResponse.Status}, data is only available while it is approved.");
+            return Problem(detail: $"This request is {requestResponse.Status}, data is only available while it is approved.", statusCode: StatusCodes.Status403Forbidden);
         }
         var subjects = await _dbContext.DataSubjects.Where(ds => (ds.GroupId == requestResponse.GroupId) &&
                                                     (ds.OrganisationId == requestResponse.TargetOrganisationId))
@@ -121,12 +121,12 @@ public class RetrievalRequestsController : ControllerBase
         Group? group = await _dbContext.Groups.FirstOrDefaultAsync(g => g.Id == request.GroupId);
         if (group == null)
         {
-            return BadRequest(_groupNotFoundMessage);
+            return Problem(detail: _groupNotFoundMessage, statusCode: StatusCodes.Status400BadRequest);
         }
         Guid orgId = User.GetOrganisationId();
         if (group.OrganisationId == orgId)
         {
-            return BadRequest(_ownGroupRequestNotAllowedMessage);
+            return Problem(detail: _ownGroupRequestNotAllowedMessage, statusCode: StatusCodes.Status400BadRequest);
         }
         bool hasExistingRequest = await _dbContext.RetrievalRequests.AnyAsync(
             rr => rr.GroupId == request.GroupId &&
@@ -134,7 +134,7 @@ public class RetrievalRequestsController : ControllerBase
             (rr.Status == RetrievalRequestStatus.Pending || rr.Status == RetrievalRequestStatus.Approved));
         if (hasExistingRequest)
         {
-            return Conflict(_existingRequestMessage);
+            return Problem(detail: _existingRequestMessage, statusCode: StatusCodes.Status409Conflict);
         }
 
         RetrievalRequest retrievalRequest = new RetrievalRequest
@@ -176,15 +176,15 @@ public class RetrievalRequestsController : ControllerBase
                                                                             (rr.RequestingOrganisationId == orgId || rr.TargetOrganisationId == orgId));
         if (request == null)
         {
-            return NotFound(_retrievalRequestNotFoundMessage);
+            return Problem(detail: _retrievalRequestNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         if (request.RequestingOrganisationId == orgId)
         {
-            return StatusCode(StatusCodes.Status403Forbidden, _statusChangeOwnRequestMessage);
+            return Problem(detail: _statusChangeOwnRequestMessage, statusCode: StatusCodes.Status403Forbidden);
         }
         if (request.Status != requiredStatus)
         {
-            return Conflict($"This request is {request.Status} and cannot become {targetStatus}.");
+            return Problem(detail: $"This request is {request.Status} and cannot become {targetStatus}.", statusCode: StatusCodes.Status409Conflict);
         }
         request.Status = targetStatus;
         if (targetStatus == RetrievalRequestStatus.Rejected || targetStatus == RetrievalRequestStatus.Approved)
@@ -211,7 +211,7 @@ public class RetrievalRequestsController : ControllerBase
         }
         catch (DbUpdateConcurrencyException)
         {
-            return Conflict(_concurrentChangeMessage);
+            return Problem(detail: _concurrentChangeMessage, statusCode: StatusCodes.Status409Conflict);
         }
         return Ok(await FindVisibleRequest(id));
     }

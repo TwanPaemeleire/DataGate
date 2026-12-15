@@ -29,7 +29,7 @@ public class OrganisationsController : ControllerBase
         var user = await _userManager.GetUserAsync(User);
         if(user == null)
         {
-            return NotFound(_organisationNotFoundMessage);
+            return Problem(detail: _organisationNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         var response = new OrganisationDataResponse
         {
@@ -61,7 +61,7 @@ public class OrganisationsController : ControllerBase
         var organisation = await _dbContext.Users.FirstOrDefaultAsync(o => o.Id == id);
         if (organisation == null)
         {
-            return NotFound(_organisationNotFoundMessage);
+            return Problem(detail: _organisationNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
         var response = new OrganisationSummaryResponse
         {
@@ -76,7 +76,7 @@ public class OrganisationsController : ControllerBase
     {
         if (!await _dbContext.Users.AnyAsync(o => o.Id == id))
         {
-            return NotFound(_organisationNotFoundMessage);
+            return Problem(detail: _organisationNotFoundMessage, statusCode: StatusCodes.Status404NotFound);
         }
 
         var groups = await _dbContext.Groups
